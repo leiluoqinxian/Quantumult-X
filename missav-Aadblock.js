@@ -1,6 +1,8 @@
 /**
- * MissAV 最安全去广告脚本
- * 只注入 CSS 隐藏广告，不删除任何脚本和元素，避免页面加载失败
+ * MissAV 去广告最终版
+ * 1. 强制手机布局（已有）
+ * 2. CSS 隐藏页面内广告
+ * 3. 禁用 window.open（阻止新标签页广告）
  */
 
 const url = $request.url;
@@ -13,49 +15,54 @@ if (!body || !contentType.includes('text/html') || !/missav\.(ws|ai)/i.test(url)
 }
 
 try {
-  // 只注入 CSS，隐藏常见广告位置
-  const css = `
+  // 注入禁用新窗口 + CSS
+  const inject = `
+<script>
+(function() {
+  // 彻底禁用新标签页 / 弹窗
+  window.open = function() { return null; };
+  window.open = null;
+  
+  // 额外防护
+  const originalCreateElement = document.createElement;
+  document.createElement = function(tag) {
+    const el = originalCreateElement.call(document, tag);
+    if (tag.toLowerCase() === 'a') {
+      el.addEventListener('click', function(e) {
+        if (this.target === '_blank') {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+    }
+    return el;
+  };
+})();
+</script>
 <style type="text/css">
-/* 隐藏广告相关元素 */
-div[id*="ads"],
-div[id*="banner"],
-div[class*="ads"],
-div[class*="banner"],
-div[class*="ad-"],
-.ad-container,
-#ad-container,
-div.under_player,
-div[class^="root--"],
-div[class^="rootContent--"],
+div[id*="ads"], div[id*="banner"], div[class*="ads"], div[class*="banner"],
+div[class*="ad-"], .ad-container, #ad-container,
+div.under_player, div[class^="root--"], div[class^="rootContent--"],
 div[class*="fixed"][class*="bottom"],
-iframe[src*="ads"],
-iframe[src*="banner"],
-iframe[src*="pop"] {
+iframe[src*="ads"], iframe[src*="banner"], iframe[src*="pop"],
+iframe[src*="tsyndicate"] {
   display: none !important;
   height: 0 !important;
-  width: 0 !important;
   visibility: hidden !important;
-  opacity: 0 !important;
   pointer-events: none !important;
-}
-
-/* 防止弹窗相关 */
-body > div[style*="z-index"][style*="position: fixed"] {
-  display: none !important;
 }
 </style>
 `;
 
   if (body.includes('</head>')) {
-    body = body.replace('</head>', css + '</head>');
+    body = body.replace('</head>', inject + '</head>');
   } else if (body.includes('<body')) {
-    body = body.replace('<body', css + '<body');
+    body = body.replace('<body', inject + '<body');
   } else {
-    body = css + body;
+    body = inject + body;
   }
 
   $done({ body });
-} catch (err) {
-  // 任何错误都直接放行，保证网站能正常打开
+} catch (e) {
   $done({});
 }

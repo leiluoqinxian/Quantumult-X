@@ -8,6 +8,13 @@
 # 只注入 CSS 隐藏广告（不删除任何内容）
 ^https?://(www\.)?missav\.(ws|ai)/ url script-response-body https://raw.githubusercontent.com/leiluoqinxian/Quantumult-X/refs/heads/main/missav-Aadblock.js
 
+# 直接拦截广告请求
+^https?://.*tsyndicate\.com url reject
+^https?://cdn\.tsyndicate\.com url reject
+^https?://jssdk\.tsyndicate\.com url reject
+^https?://.*\.tsyndicate\.com url reject
+^https?://.*tsyndicate\.com url reject
+^https?://.*diffusedpassionquaking\.com url reject
 
 
 [mitm]

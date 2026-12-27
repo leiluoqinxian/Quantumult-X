@@ -1,69 +1,42 @@
 /**
- * MissAV 仅去广告（横幅 / 弹窗 / 视频内 / 新窗口）
- * 基于原 userscript AdBlocker 精简移植
- * 适用于 Quantumult X script-response-body
+ * MissAV 安全去广告脚本（精简版）
+ * 仅处理 HTML，出错直接放行，避免网站打不开
  */
 
 const url = $request.url;
-const body = $response.body;
+let body = $response.body;
 
-if (!body || !/missav\.(ws|ai)/.test(url)) {
+// 只处理 HTML
+const contentType = $response.headers['Content-Type'] || $response.headers['content-type'] || '';
+if (!body || !contentType.includes('text/html') || !/missav\.(ws|ai)/i.test(url)) {
   $done({});
 }
 
-let html = body;
+try {
+  // 删除明显的广告脚本
+  body = body.replace(/<script[^>]*src=["'][^"']*(ads?|banner|pop|htmlAds|popAds|bannerAds|adsConfig|1aad5686|inpage\.push|hartattenuate)[^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '');
 
-// 1. 删除广告脚本
-const adScriptPatterns = [
-  /<script[^>]*src=["'][^"']*(app\.1aad5686|inpage\.push|hartattenuate|ads|pop|banner|htmlAds|popAds|bannerAds|adsConfig)[^"']*["'][^>]*>[\s\S]*?<\/script>/gi,
-  /<script[^>]*>[\s\S]*?(htmlAds|popAds|bannerAds|adsConfig)[\s\S]*?<\/script>/gi
-];
+  // 删除常见广告容器
+  body = body.replace(/<div[^>]*(id|class)=["'][^"']*(ads?|banner|ad-container|under_player|root--ujvuu|rootContent--)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi, '');
 
-adScriptPatterns.forEach(re => {
-  html = html.replace(re, '');
-});
+  // 删除所有 iframe（MissAV 广告常用）
+  body = body.replace(/<iframe[\s\S]*?<\/iframe>/gi, '');
 
-// 2. 删除广告元素（横幅、弹窗容器、视频下方广告等）
-const adElementSelectors = [
-  // 常见容器
-  /<div[^>]*class=["'][^"']*(under_player|root--ujvuu|space-y-5 mb-5|space-y-6 mb-6|space-y-2 mb-4)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi,
-  /<div[^>]*class=["'][^"']*rootContent--[^"']*["'][^>]*>[\s\S]*?<\/div>/gi,
-  /<div[^>]*class=["'][^"']*fixed right-2 bottom-2[^"']*["'][^>]*>[\s\S]*?<\/div>/gi,
-  /<div[^>]*id=["'][^"']*(ads|banner)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi,
-  /<div[^>]*class=["'][^"']*(ads|banner|ad-container)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi,
-  // 列表型广告
-  /<ul[^>]*class=["'][^"']*mb-4 list-none text-nord14 grid grid-cols-2[^"']*["'][^>]*>[\s\S]*?<\/ul>/gi,
-  // iframe 广告
-  /<iframe[^>]*>[\s\S]*?<\/iframe>/gi
-];
+  // 简单注入 CSS 隐藏残留广告
+  const css = `<style>
+div[id*="ads"],div[id*="banner"],div[class*="ads"],div[class*="banner"],
+.ad-container,#ad-container,div.under_player,div[class^="root--"],
+div[class^="rootContent--"],iframe{display:none!important;height:0!important;visibility:hidden!important}
+</style>`;
 
-adElementSelectors.forEach(re => {
-  html = html.replace(re, '');
-});
+  if (body.includes('</head>')) {
+    body = body.replace('</head>', css + '</head>');
+  } else {
+    body = css + body;
+  }
 
-// 3. 阻止新窗口弹窗（window.open 拦截）
-html = html.replace(
-  /window\.open\s*\(/g,
-  'window.open = function(){return null}; // blocked by adblock\nwindow.open('
-);
-
-// 4. 简单注入 CSS 作为兜底（隐藏残留广告）
-const css = `
-<style>
-  div[id*="ads"], div[id*="banner"],
-  div[class*="ads"], div[class*="banner"],
-  .ad-container, #ad-container,
-  div.under_player, div.root--ujvuu,
-  div[class^="rootContent--"],
-  div[class^="fixed right-2 bottom-2"],
-  iframe { display: none !important; visibility: hidden !important; height: 0 !important; }
-</style>
-`;
-
-if (html.includes('</head>')) {
-  html = html.replace('</head>', css + '</head>');
-} else {
-  html = css + html;
+  $done({ body });
+} catch (e) {
+  // 出错直接放行，保证网站能打开
+  $done({});
 }
-
-$done({ body: html });

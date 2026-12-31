@@ -10,11 +10,10 @@
 ^https?://.*pemsrv\.com url reject
 ^https?://.*dsehybrid\.com url reject
 ^https?://.*attacheatableoverlabor\.com url reject
-
-# 拦截站内 /pop
 ^https?://(www\.)?123av\.com/pop url reject
 
-# 脚本
 ^https?://(www\.)?123av\.com/ url script-response-body https://raw.githubusercontent.com/leiluoqinxian/Quantumult-X/refs/heads/main/1234av-adblock.js
+
+
 [mitm]
 hostname = missav123.com, *.missav123.com, 123av.com, *.123av.com

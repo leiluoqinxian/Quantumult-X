@@ -1,15 +1,6 @@
 /**
- * 123av.com 完整去广告脚本
- * 功能：
- * 1. 强制手机 UA（配合 rewrite）
- * 2. 禁用 window.open 和新标签页跳转
- * 3. 阻止 /pop 以及常见广告域名跳转
- * 4. CSS 隐藏页面内广告
- * 已包含域名：
- * - tsyndicate.com
- * - pemsrv.com
- * - dsehybrid.com
- * - attacheatableoverlabor.com
+ * 123av.com 去广告脚本（优化版）
+ * 只拦截广告相关跳转，不影响视频播放按钮
  */
 
 const url = $request.url;
@@ -25,76 +16,59 @@ try {
   const inject = `
 <script>
 (function () {
-  // 禁用 window.open
+  // 只禁用 window.open（防止新标签页广告）
   window.open = function () { return null; };
 
-  // 需要拦截的广告关键词
+  // 广告关键词
   const adKeywords = [
     '/pop',
     'pemsrv.com',
     'tsyndicate.com',
     'dsehybrid.com',
-    'attacheatableoverlabor.com',
-    'pop?url='
+    'attacheatableoverlabor.com'
   ];
 
-  const isAd = (u) => {
+  const isAdUrl = (u) => {
     if (typeof u !== 'string') return false;
     return adKeywords.some(k => u.includes(k));
   };
 
-  // 拦截 location 跳转
+  // 只拦截 location 跳转到广告
   const rawAssign = Location.prototype.assign;
   const rawReplace = Location.prototype.replace;
-  const hrefDesc = Object.getOwnPropertyDescriptor(Location.prototype, 'href');
 
   Location.prototype.assign = function (u) {
-    if (isAd(u)) return;
+    if (isAdUrl(u)) return;
     return rawAssign.call(this, u);
   };
   Location.prototype.replace = function (u) {
-    if (isAd(u)) return;
+    if (isAdUrl(u)) return;
     return rawReplace.call(this, u);
   };
-  if (hrefDesc && hrefDesc.set) {
-    Object.defineProperty(Location.prototype, 'href', {
-      set(u) {
-        if (isAd(u)) return;
-        hrefDesc.set.call(this, u);
-      },
-      get: hrefDesc.get
-    });
-  }
 
-  // 拦截点击广告链接
+  // 更精准的点击拦截：只拦截带广告链接的 <a> 标签
   document.addEventListener('click', function (e) {
     const a = e.target.closest('a');
-    if (a && a.href && isAd(a.href)) {
+    if (a && a.href && isAdUrl(a.href)) {
       e.preventDefault();
-      e.stopImmediatePropagation();
+      e.stopPropagation();
     }
   }, true);
 })();
 </script>
 
 <style>
-/* 隐藏页面内广告 */
-div[id*="ads"],
+/* 只隐藏明显广告，不影响播放器 */
+div[id*="ads"]:not([class*="player"]),
 div[id*="banner"],
-div[class*="ads"],
+div[class*="ads"]:not([class*="player"]),
 div[class*="banner"],
-div[class*="ad-"],
 .ad-container,
 #ad-container,
-div.under_player,
-div[class^="root--"],
-div[class^="rootContent--"],
 iframe[src*="pemsrv"],
 iframe[src*="tsyndicate"],
 iframe[src*="dsehybrid"],
-iframe[src*="attacheatableoverlabor"],
-iframe[src*="ads"],
-iframe[src*="banner"] {
+iframe[src*="attacheatableoverlabor"] {
   display: none !important;
   visibility: hidden !important;
   height: 0 !important;
